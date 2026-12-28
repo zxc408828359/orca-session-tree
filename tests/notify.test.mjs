@@ -141,3 +141,18 @@ test('standalone needs_you items, re-asked questions, and worktree agents notify
 
   assert.deepEqual(emitted.map(e => `${e.botId}:${e.kind}`).sort(), ['b2:completed', 'b2:need'])
 })
+
+test('banner.html inline script parses cleanly with single webview listener', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const { Script } = await import('node:vm')
+  const html = await readFile(new URL('../native/banner.html', import.meta.url), 'utf8')
+  const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)]
+  assert.equal(scripts.length, 1)
+  const code = scripts[0][1]
+  assert.doesNotThrow(() => new Script(code, { filename: 'native/banner.html' }))
+  assert.ok(code.includes('function paintTheme()'))
+  assert.ok(code.includes('window.__pushBanner ='))
+  assert.ok(code.includes('window.__applyBannerTheme ='))
+  assert.ok(code.includes('window.__dismissAllBanners ='))
+  assert.equal((code.match(/window\.chrome\.webview\.addEventListener/g) || []).length, 1)
+})

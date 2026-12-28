@@ -297,16 +297,7 @@ function makeSvg(d, sw = 2.1) {
   return s
 }
 
-function if (window.chrome?.webview) {
-  window.chrome.webview.addEventListener('message', e => {
-    const m = e?.data
-    if (!m || typeof m !== 'object') return
-    if (m.event === 'theme' && m.value) window.__applyBannerTheme(m.value)
-    else if (m.event === 'push' && m.value) window.__pushBanner(m.value)
-    else if (m.event === 'dismissAll') window.__dismissAllBanners()
-  })
-}
-paintTheme() {
+function paintTheme() {
   const mode = themeState?.mode || 'system'
   const dark = mode === 'dark' || (mode !== 'light' && systemDark.matches)
   const root = document.documentElement
@@ -327,16 +318,7 @@ paintTheme() {
 }
 systemDark.addEventListener('change', paintTheme)
 window.__applyBannerTheme = state => {
-  if (state && typeof state === 'object') { themeState = state; if (window.chrome?.webview) {
-  window.chrome.webview.addEventListener('message', e => {
-    const m = e?.data
-    if (!m || typeof m !== 'object') return
-    if (m.event === 'theme' && m.value) window.__applyBannerTheme(m.value)
-    else if (m.event === 'push' && m.value) window.__pushBanner(m.value)
-    else if (m.event === 'dismissAll') window.__dismissAllBanners()
-  })
-}
-paintTheme() }
+  if (state && typeof state === 'object') { themeState = state; paintTheme() }
 }
 
 function formatAge(at) {
