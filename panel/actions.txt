@@ -1,0 +1,290 @@
+function hide() {
+  if($('shade').hidden) return
+  $('shade').hidden=true
+  $('sheet').replaceChildren()
+  prevFocus?.focus({preventScroll:true})
+  render()
+  if(deferredFollow && follow.enabled)void syncActive({reload:true})
+  else if(dirty)refreshAfterEvent()
+}
+function dialog(title,view='') {
+  const shade=$('shade'),sheet=$('sheet')
+  if(shade.hidden)prevFocus=document.activeElement
+  shade.hidden=false
+  sheet.dataset.view=view
+  const header=el('div','sheet-head'),close=button('tool','关闭','close',hide)
+  header.append(el('span','clip',title),close)
+  sheet.replaceChildren(header)
+  sheet.scrollTop=0
+  close.focus({preventScroll:true})
+  return sheet
+}
+const notifyKindInfo={
+  completed:{label:'回复完成',cls:'working'},
+  need:{label:'需要你',cls:'need'},
+  failed:{label:'执行失败',cls:'failed'}
+}
+function showNotifications(){
+  const sheet=dialog('跨会话通知','notify')
+  const cfg=notifyState?.settings||{enabled:true,sound:true,completed:true,need:true,failed:true,durationSec:15}
+  const toggles=el('div','notify-grid')
+  const items=[
+    ['enabled',cfg.enabled?'通知：已开启':'通知：已暂停'],
+    ['sound',cfg.sound?'提示音：开':'提示音：关'],
+    ['completed','回复完成'],
+    ['need','需要你'],
+    ['failed','执行失败']
+  ]
+  for(const [k,label] of items){
+    const b=button('notify-toggle'+(cfg[k]?' on':''),label,null,()=>void updateNotifyConfig({[k]:!cfg[k]}),label)
+    if(k!=='enabled' && !cfg.enabled)b.disabled=true
+    toggles.append(b)
+  }
+  const curDur=typeof cfg.durationSec==='number'?cfg.durationSec:15
+  const durRow=el('div','dur-row')
+  for(const [sec,label] of [[15,'15 秒'],[30,'30 秒'],[60,'60 秒'],[0,'常驻']]){
+    const b=button('theme-opt'+(curDur===sec?' active':''),'回复完成停留 '+label,null,()=>void updateNotifyConfig({durationSec:sec}),label)
+    if(!cfg.enabled)b.disabled=true
+    durRow.append(b)
+  }
+  const bar=el('div','notify-bar')
+  const testBtn=button('primary','发送测试通知',null,async()=>{
+    const res=await orca.plugin.request('tree.notify.test',{bot}).catch(()=>null)
+    if(res?.ok){
+      notifyState={settings:res.settings,history:res.history||[],unread:res.unread||0}
+      paintNotifyButton()
+      if(!$('shade').hidden && $('sheet')?.dataset.view==='notify')showNotifications()
+      notice(floating?'已弹出测试横幅':'已记录测试通知（独立悬浮窗开启时会弹出桌面横幅）')
+    }
+  },'测试通知')
+  const readBtn=button('','全部已读',null,async()=>{
+    const res=await orca.plugin.request('tree.notify.read',{all:true}).catch(()=>null)
+    if(res?.ok){notifyState={settings:res.settings,history:res.history||[],unread:res.unread||0};paintNotifyButton();showNotifications()}
+  },'全部已读')
+  const clearBtn=button('','清空记录',null,async()=>{
+    const res=await orca.plugin.request('tree.notify.read',{clear:true}).catch(()=>null)
+    if(res?.ok){notifyState={settings:res.settings,history:res.history||[],unread:res.unread||0};paintNotifyButton();showNotifications()}
+  },'清空')
+  bar.append(testBtn,readBtn,clearBtn)
+  sheet.append(el('div','desc','实时监控全部本机 Bot 的所有会话（包括当前 Bot 其他会话与其他 Bot 会话）。'),toggles,el('div','desc','「回复完成」自动收起时长（悬停自动暂停，需要你/失败默认钉住）：'),durRow,bar,sep())
+  const list=el('div','notify-list')
+  const history=notifyState?.history||[]
+  if(!history.length){
+    list.append(el('div','desc','暂无通知记录。其他会话完成回复、需要你确认或执行失败时会自动弹出提醒。'))
+  }else{
+    for(const ev of history){
+      const info=notifyKindInfo[ev.kind]||notifyKindInfo.completed
+      const card=el('button','notify-item'+(ev.read?'':' unread'))
+      card.type='button'
+      const meta=el('div','notify-meta')
+      const chip=el('span','badge '+info.cls,info.label)
+      meta.append(chip,el('span','clip',ev.botName||'Bot'),el('span','when',when(ev.at)))
+      card.append(meta,el('div','notify-title',ev.title||'会话'))
+      if(ev.preview)card.append(el('div','notify-preview',ev.preview))
+      card.onclick=async()=>{
+        void orca.plugin.request('tree.notify.read',{id:ev.id}).then(r=>{
+          if(r?.ok){notifyState={settings:r.settings,history:r.history||[],unread:r.unread||0};paintNotifyButton()}
+        })
+        if(ev.botId && ev.chatId)await openChat({id:ev.chatId,botName:ev.botName},ev.botId)
+        else hide()
+      }
+      list.append(card)
+    }
+  }
+  sheet.append(list)
+}
+function action(text,key,fn) {return button('action',text,key,fn,text)}
+function sep(){return el('div','sep')}
+function rename(n) {
+  const sheet=dialog('显示名称')
+  const input=el('input','input');input.value=prefs.alias[n.id]||n.label;input.maxLength=80
+  input.setAttribute('aria-label','会话显示名称');input.placeholder='输入别名'
+  const submit=()=>{
+    const name=input.value.trim()
+    if(!name)return input.focus()
+    edit('已修改显示名称',()=>{prefs.alias[n.id]=name})
+  }
+  input.onkeydown=e=>{if(!e.isComposing && e.key==='Enter')submit()}
+  const ok=action('保存名称','check',submit);ok.classList.add('main')
+  sheet.append(el('div','desc','只在插件内显示，不改原会话标题。'),input,ok)
+  if(prefs.alias[n.id])sheet.append(action('恢复自动名称','undo',()=>edit('已恢复自动名称',()=>delete prefs.alias[n.id])))
+  input.focus();input.select()
+}
+function move(n) {
+  const sheet=dialog('移入需求')
+  const input=el('input','input');input.placeholder='查找目标需求或独立会话';input.setAttribute('aria-label','查找目标需求')
+  const choices=el('div','choices')
+  const draw=()=>{
+    const q=input.value.trim().toLocaleLowerCase()
+    const targets=model.roots.filter(t=>!inside(t,n) && t!==n.up && !prefs.archive[t.id] &&
+      (prefs.closed||!t.closed||t.kids.length) && t.label.toLocaleLowerCase().includes(q))
+    choices.replaceChildren()
+    if(!targets.length)choices.append(el('div','desc','没有可移入的其他会话。'))
+    for(const t of targets) {
+      const a=action(t.label,'root',()=>edit('已移入目标需求',()=>{
+        prefs.move[n.id]=t.id; prefs.fold[t.id]=false
+        if(prefs.focus) prefs.focus=t.id
+        delete prefs.archive[n.id]
+        $('search').value='';archive=false
+      }))
+      a.title=t.label+' · '+t.id.slice(0,6)
+      a.append(el('span','when',when(t.latest)))
+      choices.append(a)
+    }
+  }
+  input.oninput=draw
+  sheet.append(el('div','desc','当前会话和下级分支一起移动，不合并聊天内容。'),input,choices)
+  draw();input.focus()
+}
+function showMenu(n) {
+  if(!n)return
+  const sheet=dialog(n.label),root=n.root,primary=root.main,archived=archivedBy(n,prefs)
+  const sub=n.kids.length?'及其分支':''
+  const displayMeta=el('div','desc',(n.closed?'原会话已关闭 · ':'')+(n.manual?'手动归组 · ':'')+n.id.slice(0,8)+' · '+(n.activity?new Date(n.activity).toLocaleString('zh-CN'):'无最近活动'))
+  sheet.append(displayMeta,action(n.closed?'重新打开原会话':'打开原会话','jump',()=>openChat(n)))
+  if(primary!==n)sheet.append(action('回到主会话','star',()=>openChat(primary)))
+  if(!n.closed && !(n.states||[]).includes('working')){
+    const isUnread=(n.states||[n.state]).includes('unread')
+    sheet.append(action(isUnread?'标为已读':'标为未读',isUnread?'check':'unread',()=>{hide();void setChatUnread(bot,n.id,!isUnread)}))
+  }
+  if(!archived) {
+    const focused=model.map.get(prefs.focus)?.root===root
+    sheet.append(action(focused?'退出专注':'专注此需求','focus',()=>focus(focused?null:n)))
+    sheet.append(action(prefs.pin[n.id]?'取消置顶':n.up?'在同级置顶':'置顶到列表前面','pin',()=>{
+      toggle('pin',n.id);hide();update()
+    }))
+    if(primary!==n) sheet.append(action('标记为主会话','star',()=>edit('已标记主会话',()=>prefs.main[root.id]=n.id)))
+  }
+  sheet.append(sep(),action('修改显示名称','edit',()=>rename(n)))
+  if(!archived){
+    sheet.append(action('移入其他需求…','move',()=>move(n)))
+    if(n.up)sheet.append(action('拆为独立需求','split',()=>edit('已拆为独立需求',()=>{
+      prefs.move[n.id]=''; if(prefs.focus)prefs.focus=n.id
+    })))
+    if(n.manual)sheet.append(action('恢复原分叉归属','undo',()=>edit('已恢复原分叉归属',()=>{
+      delete prefs.move[n.id];prefs.focus=''
+    })))
+    sheet.append(sep(),action('归档此会话'+sub,'archive',()=>edit('已归档，不会关闭原会话',()=>{
+      prefs.archive[n.id]=true
+      if(n===root)prefs.focus=''
+    })))
+  } else {
+    sheet.append(sep(),action(archived===n?'恢复归档':'恢复所在的归档组','undo',()=>edit('已恢复至会话树',()=>{
+      delete prefs.archive[archived.id];archive=false;prefs.focus='';$('search').value=''
+      if(archived.closed)prefs.closed=true
+      for(let a=archived;a;a=a.up)prefs.fold[a.id]=false
+    })))
+  }
+}
+function showSettings() {
+  if(!data && !summary)return
+  const sheet=dialog('显示选项')
+  if(floating){
+    const curOv=window.__orcaAppearanceState?.override||'auto'
+    const row=el('div','theme-row')
+    for(const [val,label] of [['auto','跟随 Orca'],['light','固定浅色'],['dark','固定深色']]){
+      const b=button('theme-opt'+(curOv===val?' active':''),label,null,()=>{hide();void applyThemeOverride(val)},label)
+      row.append(b)
+    }
+    sheet.append(el('div','desc','悬浮窗外观（也可点左下角图标快速切换）：'),row,sep())
+  }
+  if(!floating)sheet.append(action(editor?'如何固定在左侧？':'在所选 Bot 中打开分栏标签','side',()=>{
+    hide()
+    if(!editor)return launchTab()
+    const help=dialog('将会话树放在左侧')
+    help.append(el('div','desc','在顶部会话树标签上点右键，选「将标签页移至拆分 → 左」。当前组要有另一个聊天标签。拖动中间的分隔线调整宽度。'),
+      el('div','desc','分栏属于当前工作区。切换到其他 Bot 后，可从右侧会话树再次打开该 Bot 的分栏标签。'))
+  }),sep())
+  sheet.append(action(prefs.closed?'隐藏 Orca 已关闭会话':'包含 Orca 已关闭会话',prefs.closed?'check':'chat',()=>{
+    prefs.closed=!prefs.closed;hide();update(false)
+  }),action('展开全部层级','down',()=>{
+    for(const n of model.map.values())if(n.kids.length)prefs.fold[n.id]=false
+    hide();update(false)
+  }),action('折叠所有需求','root',()=>{
+    prefs.focus='';$('search').value=''
+    for(const n of model.roots)prefs.fold[n.id]=true
+    hide();update(false)
+  }),sep(),el('div','desc','点文件夹展开，点会话跳转。右键或点 ··· 可改名、移动、归档。专注只隐藏其他需求，不暂停任务。'),
+  el('div','desc','分支按原对话关系排列，短名优先使用分叉后的首问。运行中表示正在回复；需要你表示有待确认的事项或输入；未读表示刚刚完成且尚未查看（点开后自动标已读）。进行中、等待中来自关联事项，失败表示上次执行失败。点击状态可筛选。'),
+  el('div','desc',floating?'点左侧头像轨仅切换悬浮窗会话树，不打断 Orca 当前聊天；点顶部 ⚡ 可一次查看所有 Bot 的活跃与未读会话。':'分栏和右侧共享分组、别名与归档。左侧头像轨可一键切换 Bot 并预览状态。'),
+  el('div','desc','仅本机 · macOS / Windows 通用 · 需求会话树 1.8.0'))
+}
+$('shade').onclick=e=>{if(e.target===$('shade'))hide()}
+$('search').oninput=()=>{$('list').scrollTop=0;render()}
+$('clear').onclick=()=>{$('search').value='';render();$('search').focus()}
+$('bot').onchange=()=>{const opt=$('bot').selectedOptions[0];manualBot($('bot').value,opt?.textContent||'')}
+$('refresh').onclick=()=>overview?refreshSummary(true):(floating && follow.enabled?syncActive({force:true}):refresh(true))
+$('current').onclick=()=>setArchive(false)
+$('archived').onclick=()=>setArchive(true)
+$('options').onclick=showSettings
+document.addEventListener('keydown',e=>{
+  if(e.isComposing)return
+  if(!$('shade').hidden) {
+    if(e.key==='Escape')hide()
+    if(e.key==='Tab') {
+      const nodes=[...$('sheet').querySelectorAll('input,button:not(:disabled)')]
+      const edge=e.shiftKey?nodes[0]:nodes.at(-1)
+      if(document.activeElement===edge){e.preventDefault();(e.shiftKey?nodes.at(-1):nodes[0])?.focus()}
+    }
+    return
+  }
+  if(e.key==='Escape') {
+    if($('search').value)$('clear').click()
+    else if(filter){filter='';render()}
+    else if(overview){overview=false;render()}
+    else if(archive)setArchive(false)
+    else if(prefs.focus)focus(null)
+  }
+  if(e.key==='/'&&e.target!==$('search')){e.preventDefault();$('search').focus()}
+})
+async function init() {
+  let id=''
+  paintThemeButton()
+  paintNotifyButton()
+  void syncNotifyState()
+  $('tab').hidden=!!editor||floating
+  $('tab').onclick=launchTab
+  if(editor){
+    try{initial=await editorState(editor)}catch{hint('未能恢复标签视图，已使用默认导航。')}
+    try{homeName=(await orca.host.call('workspace.readContext',{}))?.displayName || ''}catch{}
+    id=initial.bot||''
+    helpDismissed=initial.dismissed===true
+    $('split-help').hidden=helpDismissed
+    $('help-close').onclick=()=>{helpDismissed=true;$('split-help').hidden=true;remember()}
+  }else if(floating){
+    id=window.sessionTreeBot||''
+    paintFollow()
+    window.addEventListener('session-tree-workspace',()=>void syncActive())
+    window.addEventListener('session-tree-show',()=>{
+      if(follow.enabled)void syncActive({reload:true,fallback:id})
+      else refreshAfterEvent()
+    })
+  }else{
+    try{id=await orca.storage.get('bot-v1')||''}catch{}
+  }
+  if(floating)await syncActive({reload:true,fallback:id})
+  else await refresh(false,id)
+  if(editor)$('list').addEventListener('scroll',remember,{passive:true})
+  orca.storage.onDidChange?.(({key})=>{void syncPrefs(key)})
+  for(const event of ['workspace.changed','agent.status.changed']) {
+    try{orca.on(event,refreshAfterEvent)}catch{}
+  }
+  // Native bot turns and item changes do not always emit a terminal status event.
+  // Refresh only foreground views; coalesce requests with manual/host refreshes.
+  const tick=()=>{
+    if(!document.hidden && !window.treePaused && $('shade').hidden && !refreshing && Date.now()-lastRefresh>6000){
+      if(floating&&follow.enabled)void syncActive({reload:true})
+      else refreshAfterEvent()
+    }
+    setTimeout(tick,8000)
+  }
+  setTimeout(tick,8000)
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden){
+      if(floating&&follow.enabled)void syncActive({reload:true})
+      else refreshAfterEvent()
+    }
+  })
+  window.addEventListener('focus',()=>{if(Date.now()-lastRefresh>7000)refreshAfterEvent()})
+}
+void init().catch(()=>hint('无法初始化视图，请点刷新或重新打开此标签。'))

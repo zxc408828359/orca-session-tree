@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>需求会话树</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<div id="app">
+  <aside id="rail" aria-label="本机 Bot 切换与状态">
+    <button id="all-active" class="rail-item rail-global" type="button" title="全局活跃 · 查看所有 Bot 正在运行、需要你或失败的会话" aria-label="全局活跃" aria-pressed="false"></button>
+    <div class="rail-sep" aria-hidden="true"></div>
+    <div id="rail-bots" role="list" aria-label="本机 Bot 列表"></div>
+    <div id="rail-foot">
+      <button id="notify-btn" class="rail-util" type="button" title="跨会话通知中心" aria-label="跨会话通知中心"></button>
+      <button id="theme-btn" class="rail-util" type="button" hidden title="切换深浅外观" aria-label="切换深浅外观"></button>
+    </div>
+  </aside>
+  <div id="main">
+    <header>
+      <div class="bar">
+        <div class="botbox">
+          <span id="mark"></span>
+          <span id="bot-title" class="clip">正在读取 Bot…</span>
+          <select aria-label="选择本机 Bot" id="bot"><option>正在读取 Bot…</option></select>
+          <span id="down"></span>
+        </div>
+        <button id="follow" hidden type="button" aria-label="跟随当前 Bot" aria-pressed="true"></button>
+        <button id="float" title="一键悬浮 · 打开或唤回左侧窄窗" aria-label="一键悬浮"><span>悬浮</span></button>
+        <button id="tab" class="tool" title="打开分栏标签" aria-label="打开分栏标签" hidden></button>
+        <button id="notify-mini" class="tool" type="button" title="跨会话通知中心" aria-label="跨会话通知中心"></button>
+        <button id="theme-mini" class="tool" type="button" hidden title="切换深浅外观" aria-label="切换深浅外观"></button>
+        <button id="refresh" class="tool" title="刷新会话" aria-label="刷新会话"></button>
+        <button id="options" class="tool" title="显示选项" aria-label="显示选项"></button>
+      </div>
+      <div id="split-help" hidden><span>右键上方标签 → 将标签页移至拆分 → 左</span><button id="help-close" class="tool" title="知道了" aria-label="隐藏分栏提示"></button></div>
+      <div id="tabs">
+        <button id="current" class="tab active">会话树</button>
+        <button id="archived" class="tab">已归档</button>
+        <span id="total"></span>
+      </div>
+      <div id="signals" aria-label="按状态筛选"></div>
+      <div id="scope" hidden></div>
+      <label id="query"><span id="glass"></span><input id="search" placeholder="搜索需求、分支、别名" autocomplete="off" spellcheck="false" aria-label="搜索当前视图"><button id="clear" hidden type="button" title="清空搜索" aria-label="清空搜索"></button></label>
+      <div id="hint" role="status" hidden></div>
+    </header>
+    <main id="list" aria-label="会话列表"><div class="empty">正在读取本机会话…</div></main>
+  </div>
+</div>
+<div id="notice" role="status" hidden></div>
+<div id="shade" hidden><section id="sheet" role="dialog" aria-modal="true" aria-label="会话选项"></section></div>
+<script type="module">/*SCRIPT*/</script>
+</body></html>

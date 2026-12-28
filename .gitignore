@@ -1,0 +1,4 @@
+.orca/
+.DS_Store
+native/win/bin/
+native/win/obj/

@@ -1,0 +1,58 @@
+{
+  "manifestVersion": 2,
+  "id": "session-tree",
+  "name": "需求会话树 · Session Tree",
+  "version": "1.8.0",
+  "description": "跨平台（macOS / Windows）需求会话树：左侧极窄 Bot 头像轨、全局活跃总览、未读完成标记、方案 3 桌面悬浮通知与外观固定开关。",
+  "engines": {
+    "orca": ">=1.4.324"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.mjs",
+  "capabilities": [
+    {
+      "kind": "storage:own"
+    },
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "agent:read"
+    }
+  ],
+  "contributes": {
+    "events": [{"on":"workspace.changed"}],
+    "panels": [
+      {
+        "id": "tree",
+        "title": "需求会话树",
+        "icon": {
+          "path": "M4 3H10V9H4Z M7 9V18Q7 20 9 20H14 M7 12H14 M14 9H21V15H14Z M14 17H21V23H14Z"
+        },
+        "entry": "panel/index.html",
+        "ui": "html"
+      }
+    ],
+    "customEditors": [
+      {
+        "id": "tree-editor",
+        "title": "需求会话树",
+        "extensions": [
+          ".sessiontree"
+        ],
+        "entry": "panel/editor.html",
+        "priority": "default",
+        "contentKind": "text",
+        "frame": "isolated"
+      }
+    ],
+    "newFiles": [
+      {
+        "id": "tree-tab",
+        "title": "需求会话树",
+        "extension": ".sessiontree"
+      }
+    ]
+  }
+}
