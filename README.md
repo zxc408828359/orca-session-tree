@@ -17,7 +17,9 @@
 ### 1. 安装 Orca 插件本体（macOS & Windows 通用）
 
 ```bash
-orca plugin install https://github.com/<你的用户名>/orca-session-tree.git
+orca plugin install https://github.com/zxc408828359/orca-session-tree.git
+# 若为私有仓且已在本地 clone，也可直接安装本地目录：
+# orca plugin install .
 ```
 
 安装后即可在 Orca 右侧栏或分栏标签中直接使用「需求会话树」。
@@ -31,7 +33,7 @@ orca plugin install https://github.com/<你的用户名>/orca-session-tree.git
 #### macOS（需要 Xcode Command Line Tools + Node 22+）
 
 ```bash
-git clone https://github.com/<你的用户名>/orca-session-tree.git
+git clone git@github.com:zxc408828359/orca-session-tree.git
 cd orca-session-tree
 node build.mjs
 node native/build.mjs ~/Applications
@@ -42,8 +44,9 @@ node native/build.mjs ~/Applications
 #### Windows 10 / 11（需要 .NET 8 SDK + Node 22+，系统已内置 WebView2 Runtime）
 
 ```powershell
-git clone https://github.com/<你的用户名>/orca-session-tree.git
+git clone https://github.com/zxc408828359/orca-session-tree.git
 cd orca-session-tree
+orca plugin install .
 node build.mjs
 node native/build.mjs
 ```
